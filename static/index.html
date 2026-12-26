@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>M4 Vision: Deteksi Objek BMW M4</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="m-stripes" aria-hidden="true">
+        <span class="s-cyan"></span>
+        <span class="s-blue"></span>
+        <span class="s-red"></span>
+      </div>
+      <div>
+        <h1>M4 Vision</h1>
+        <p class="brand-sub" id="systemSubtitle">Memuat model Rust + DirectML GPU...</p>
+      </div>
+    </div>
+
+    <nav class="topnav" role="tablist" aria-label="Navigasi utama">
+      <button type="button" class="nav-tab active" role="tab" aria-selected="true" aria-controls="viewDetect" id="tabDetect">
+        Deteksi
+      </button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="viewDataset" id="tabDataset">
+        Dataset <span class="nav-count" id="navDatasetCount">0</span>
+      </button>
+      <button type="button" class="nav-tab" role="tab" aria-selected="false" aria-controls="viewHistory" id="tabHistory">
+        Riwayat <span class="nav-count" id="navHistoryCount">0</span>
+      </button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="status-pill" id="statusPill">
+        <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+        <span id="statusText">Menghubungkan</span>
+      </span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- VIEW 1: DETECT (UPLOAD ONLY) -->
+    <section id="viewDetect" class="view-panel" role="tabpanel" aria-labelledby="tabDetect">
+      <div class="detect-header">
+        <div>
+          <h2>Deteksi Mobil BMW M4</h2>
+          <p class="lead">Unggah satu atau beberapa foto mobil. Engine Rust mendeteksi posisi mobil dengan YOLOv8 lalu memverifikasi identitas BMW M4 menggunakan CLIP ViT-B/32 terhadap foto referensi.</p>
+        </div>
+        <div class="session-strip" aria-label="Statistik sesi">
+          <div class="strip-item"><span>Dianalisis</span><strong id="statAnalyzed">0</strong></div>
+          <div class="strip-item"><span>BMW M4</span><strong id="statBmw" class="text-ok">0</strong></div>
+          <div class="strip-item"><span>Lainnya</span><strong id="statOther">0</strong></div>
+          <div class="strip-item"><span>Rata-rata</span><strong id="statAvgMs">--</strong></div>
+          <button type="button" class="btn-link" id="btnResetStats">Reset</button>
+        </div>
+      </div>
+
+      <div class="detect-layout">
+        <!-- Left: Upload / Stage -->
+        <div class="stage-card">
+          <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Klik atau seret gambar mobil ke sini untuk dianalisis">
+            <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/bmp" multiple class="sr-only">
+            <div class="drop-icon" aria-hidden="true">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+                <path d="M12 16V4M12 4L7 9M12 4L17 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 16V18C4 19.1 4.9 20 6 20H18C19.1 20 20 19.1 20 18V16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>Seret &amp; lepas foto mobil di sini</h3>
+            <p>atau <strong>klik untuk memilih file</strong> / tekan <strong>Ctrl+V</strong> untuk tempel dari clipboard</p>
+            <span class="drop-formats">JPG, PNG, WebP, BMP (mendukung unggah banyak foto sekaligus)</span>
+          </div>
+
+          <div id="stagePreviewWrap" class="stage-preview-wrap" hidden>
+            <div class="canvas-stage" id="canvasStage">
+              <img id="previewImage" alt="Pratinjau gambar mobil yang dianalisis" width="960" height="600">
+              <canvas id="bboxCanvas" width="960" height="600"></canvas>
+              <div id="analyzingOverlay" class="analyzing-overlay" hidden>
+                <div class="spinner" aria-hidden="true"></div>
+                <span>Menganalisis dengan YOLOv8 + CLIP...</span>
+              </div>
+            </div>
+
+            <div class="stage-toolbar">
+              <div class="stage-file-info">
+                <strong id="activeFileName">foto.jpg</strong>
+                <span id="activeTimingMeta">--</span>
+              </div>
+              <div class="toolbar-actions">
+                <label class="toggle-inline">
+                  <input type="checkbox" id="chkAutoSave" checked>
+                  <span>Simpan otomatis</span>
+                </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnPickAnother">Upload Lain</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnDownloadAnnotated" disabled>Unduh Hasil</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="batchStrip" class="batch-strip" hidden aria-label="Antrean batch gambar"></div>
+        </div>
+
+        <!-- Right: Verdict Inspector -->
+        <aside class="inspector-card" aria-live="polite">
+          <div id="verdictEmpty" class="verdict-empty">
+            <h3>Hasil Analisis</h3>
+            <p>Unggah foto mobil di sebelah kiri atau pilih salah satu foto dari tab <strong>Dataset</strong> untuk melihat keputusan klasifikasi, tingkat kemiripan, dan 3 referensi BMW M4 terdekat.</p>
+            <div class="quick-sample-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTryRandomBmw">Coba Foto BMW M4 Acak</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTryRandomOther">Coba Mobil Pembanding</button>
+            </div>
+          </div>
+
+          <div id="verdictContent" class="verdict-content" hidden>
+            <div class="verdict-hero" id="verdictHero">
+              <span class="verdict-kicker" id="verdictKicker">Keputusan</span>
+              <h3 id="verdictTitle">BMW M4</h3>
+              <p id="verdictSubtitle">Cocok dengan referensi BMW M4</p>
+            </div>
+
+            <div class="conf-block">
+              <div class="conf-row">
+                <span>Keyakinan BMW M4</span>
+                <strong id="verdictConf">0%</strong>
+              </div>
+              <div class="meter-track">
+                <div class="meter-fill" id="verdictMeter"></div>
+              </div>
+              <div class="tier-legend" aria-label="Keterangan warna skor">
+                <span><i class="tl-dot red"></i>&le;50% Merah</span>
+                <span><i class="tl-dot yellow"></i>&le;75% Kuning</span>
+                <span><i class="tl-dot green"></i>&gt;75% Hijau</span>
+              </div>
+            </div>
+
+            <div class="sim-compare">
+              <div class="sim-item">
+                <div class="conf-row">
+                  <span>Kemiripan BMW M4 (Top-5)</span>
+                  <strong id="simBmwVal">--</strong>
+                </div>
+                <div class="meter-track thin">
+                  <div class="meter-fill fill-bmw" id="simBmwBar"></div>
+                </div>
+              </div>
+              <div class="sim-item">
+                <div class="conf-row">
+                  <span>Kemiripan Mobil Lain (Top-5)</span>
+                  <strong id="simOtherVal">--</strong>
+                </div>
+                <div class="meter-track thin">
+                  <div class="meter-fill fill-other" id="simOtherBar"></div>
+                </div>
+              </div>
+              <div class="meta-pairs">
+                <div><span>Margin Skor</span><strong id="valMargin">--</strong></div>
+                <div><span>Mobil Terdeteksi</span><strong id="valCarCount">0</strong></div>
+                <div><span>Waktu YOLO</span><strong id="valYoloMs">--</strong></div>
+                <div><span>Waktu CLIP</span><strong id="valClipMs">--</strong></div>
+              </div>
+            </div>
+
+            <div id="matchesBlock" class="matches-block">
+              <h4>3 Referensi BMW M4 Paling Mirip</h4>
+              <div id="topMatchesGrid" class="matches-grid"></div>
+            </div>
+
+            <div id="otherMatchBlock" class="other-match-block" hidden>
+              <span>Pembanding non-M4 terdekat:</span>
+              <strong id="otherMatchText">--</strong>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: DATASET EXPLORER -->
+    <section id="viewDataset" class="view-panel" role="tabpanel" aria-labelledby="tabDataset" hidden>
+      <div class="detect-header">
+        <div>
+          <h2>Dataset Referensi BMW M4</h2>
+          <p class="lead">Kumpulan foto BMW M4 (G82, F82, G83, Competition, CSL, GTS) beserta foto mobil pembanding non-M4 dari Wikimedia Commons. Klik foto mana saja untuk mengujinya langsung.</p>
+        </div>
+        <div class="toolbar-actions">
+          <label class="btn btn-secondary btn-sm file-btn" for="datasetUploadInput">+ Tambah Foto BMW M4</label>
+          <input type="file" id="datasetUploadInput" accept="image/jpeg,image/png,image/webp,image/bmp" multiple class="sr-only">
+          <button type="button" class="btn btn-primary btn-sm" id="btnRebuildIndex">Bangun Ulang Index</button>
+        </div>
+      </div>
+
+      <div class="metrics-bar" id="validationBar">
+        <div class="metric-card"><span>Foto BMW M4</span><strong id="dsBmwCount">0</strong></div>
+        <div class="metric-card"><span>Mobil Pembanding</span><strong id="dsOtherCount">0</strong></div>
+        <div class="metric-card"><span>Akurasi LOO</span><strong id="dsLooAcc">--</strong></div>
+        <div class="metric-card"><span>Recall BMW M4</span><strong id="dsRecall">--</strong></div>
+        <div class="metric-card"><span>Penolakan Non-M4</span><strong id="dsReject">--</strong></div>
+      </div>
+      <p class="feedback-line" id="indexFeedback" role="status" aria-live="polite"></p>
+
+      <div class="filter-bar">
+        <div class="seg-group" role="group" aria-label="Pilih kategori dataset">
+          <button type="button" class="seg-btn active" data-split="bmw_m4">BMW M4</button>
+          <button type="button" class="seg-btn" data-split="other_cars">Mobil Lain (Negatif)</button>
+        </div>
+        <input type="search" id="datasetSearch" class="search-input" placeholder="Cari judul foto (mis. G82, F82, CSL, Porsche)..." aria-label="Cari foto dataset">
+      </div>
+
+      <div id="datasetGrid" class="photo-grid">
+        <p class="empty-note">Memuat dataset foto...</p>
+      </div>
+      <div class="load-more-wrap" id="loadMoreWrap" hidden>
+        <button type="button" class="btn btn-secondary" id="btnLoadMoreDataset">Muat Lebih Banyak</button>
+      </div>
+    </section>
+
+    <!-- VIEW 3: HISTORY -->
+    <section id="viewHistory" class="view-panel" role="tabpanel" aria-labelledby="tabHistory" hidden>
+      <div class="detect-header">
+        <div>
+          <h2>Riwayat Deteksi</h2>
+          <p class="lead">Hasil analisis tersimpan otomatis di folder <code>captures/</code> lengkap dengan bounding box dan metadata JSON.</p>
+        </div>
+        <div class="toolbar-actions">
+          <a href="/api/history/export" class="btn btn-secondary btn-sm" download="bmw_m4_history.csv">Ekspor CSV</a>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshHistory">Muat Ulang</button>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="seg-group" role="group" aria-label="Filter riwayat">
+          <button type="button" class="seg-btn active" data-hist-filter="all">Semua</button>
+          <button type="button" class="seg-btn" data-hist-filter="bmw_m4">BMW M4</button>
+          <button type="button" class="seg-btn" data-hist-filter="other">Bukan BMW M4</button>
+        </div>
+      </div>
+
+      <div id="historyGrid" class="photo-grid">
+        <p class="empty-note">Belum ada riwayat analisis.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Pipeline: Rust + Axum + ONNX Runtime (YOLOv8 + CLIP ViT-B/32)</span>
+    <span id="footerIndexInfo">Dataset referensi dimuat lokal</span>
+  </footer>
+
+  <!-- Modal preview -->
+  <div id="modalBackdrop" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">Pratinjau</h3>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnCloseModal">Tutup</button>
+      </div>
+      <img id="modalImage" alt="Pratinjau foto" width="960" height="600">
+      <p id="modalCaption" class="modal-caption"></p>
+      <div class="modal-actions">
+        <a id="modalDownload" class="btn btn-primary btn-sm" download>Unduh JPG</a>
+        <button type="button" class="btn btn-danger btn-sm" id="modalDelete">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

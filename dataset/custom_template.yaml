@@ -1,0 +1,17 @@
+# Template dataset custom untuk training YOLOv8 / YOLO11
+# Simpan gambar & label YOLO (.txt) di struktur berikut:
+#   dataset/custom/
+#     images/train/
+#     images/val/
+#     labels/train/
+#     labels/val/
+
+path: ./dataset/custom
+train: images/train
+val: images/val
+
+nc: 3
+names:
+  0: helm
+  1: rompi
+  2: orang

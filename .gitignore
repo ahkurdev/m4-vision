@@ -1,0 +1,32 @@
+# Rust build artifacts
+/target/
+
+# Large model weights & generated embedding index (exceeds GitHub 100 MB limit)
+/models/*.onnx
+/models/bmw_m4_index.json
+
+# Runtime outputs
+/captures/*
+!/captures/.gitkeep
+/logs/*
+!/logs/.gitkeep
+
+# Large raw scraped / downloaded datasets (keep metadata.json & guides in git)
+/dataset/bmw_m4/*.jpg
+/dataset/bmw_m4/*.jpeg
+/dataset/bmw_m4/*.png
+/dataset/bmw_m4/*.webp
+/dataset/other_cars/*.jpg
+/dataset/other_cars/*.jpeg
+/dataset/other_cars/*.png
+/dataset/other_cars/*.webp
+/dataset/coco128/
+/dataset/training_iso/positives/
+/dataset/training_iso/negatives/
+/dataset/custom/
+
+# OS / Editor / Python cache
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
